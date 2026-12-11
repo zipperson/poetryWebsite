@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c0a09">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230c0a09'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23d9472b'/%3E%3C/svg%3E">
   <title>Someone Is Here: an interactive concrete poem</title>
   <meta name="description" content="A short interactive poem in four parts. Four corners, one watcher, and a clock you can shorten by touching the screen.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,10 +38,11 @@
       --poem-number: clamp(10px, .9vw, 15px);
       --ease-out: cubic-bezier(.22, 1, .36, 1);
       /* the frame every poem sits in: clear of the top bar and the countdown strip */
-      --inset-top: 72px;
-      --inset-bottom: 172px;
-      --inset-x: clamp(16px, 3vw, 48px);
-      --gap: clamp(12px, 2vw, 28px);
+      --inset-top: 40px;
+      --inset-bottom: 132px;
+      --inset-x: clamp(12px, 2vw, 32px);
+      --gap: clamp(8px, 1.2vw, 16px);
+      --tab-h: 32px;
       font-family: var(--font-body);
     }
 
@@ -78,20 +80,49 @@
     #world { position: relative; min-height: 100svh; overflow: clip; }
     #world.shake { animation: shake var(--shake-dur) steps(1, end); }
 
+    /* pull-down tab: the header and settings hide above the screen, only the tab shows */
     .topbar {
-      position: absolute;
-      z-index: 5;
+      position: fixed;
+      z-index: 7;
       top: 0;
+      right: 0;
       left: 0;
+      pointer-events: none;
+      transform: translateY(calc(-100% + var(--tab-h)));
+      transition: transform .35s var(--ease-out);
+    }
+    .topbar:hover, .topbar:focus-within, .topbar.open { transform: none; }
+    .topbar-panel {
       display: flex;
-      width: 100%;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
-      padding: 20px clamp(20px, 5vw, 72px);
+      gap: 8px 16px;
+      padding: 12px clamp(20px, 5vw, 72px);
+      border-bottom: 1px solid var(--color-rule);
+      background: var(--color-paper-2);
       color: var(--color-muted);
       font: 400 14px/1.4 var(--font-body);
+      pointer-events: auto;
     }
+    .topbar-tab {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: var(--tab-h);
+      margin: 0 auto;
+      padding: 0 16px;
+      border: 1px solid var(--color-rule);
+      border-top: 0;
+      background: var(--color-paper-2);
+      color: var(--color-muted);
+      cursor: pointer;
+      font: 400 14px/1 var(--font-body);
+      pointer-events: auto;
+    }
+    .topbar-tab:hover { color: var(--color-ink); }
+    .topbar-tab svg { transition: transform .35s var(--ease-out); }
+    .topbar:hover .topbar-tab svg, .topbar:focus-within .topbar-tab svg, .topbar.open .topbar-tab svg { transform: rotate(180deg); }
     .toggles { display: flex; gap: 20px; }
     .toggle {
       min-height: 44px;
@@ -215,8 +246,18 @@
     }
 
     /* poems as video: the picture fills its corner, and later the whole screen */
-    .fragment.media, .slide .fragment.media { padding: 0; place-content: stretch; }
-    .poem-video { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--color-paper); }
+    .fragment.media, .slide .fragment.media { position: relative; padding: 0; overflow: hidden; background: var(--color-paper); isolation: isolate; }
+    /* pinned to its cell so it can never grow past it; the video's black melts into the page */
+    .poem-video {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: transparent;
+      mix-blend-mode: lighten;
+    }
 
 
     /* ---- full-screen poems ---- */
@@ -242,7 +283,7 @@
       right: 0;
       bottom: 0;
       left: 0;
-      padding: 0 16px 24px;
+      padding: 0 16px 16px;
       text-align: center;
       pointer-events: none;
     }
@@ -252,7 +293,7 @@
     .timer-fill { width: 100%; background: var(--color-accent); transform-origin: left center; transition: transform .25s linear; }
     .instruction { margin: 0; color: var(--color-ink-2); font-size: 16px; }
     .hint { margin: 4px 0 0; color: var(--color-accent); font-size: 15px; }
-    .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 
     /* "I'm ready" and "Yes": the landing lets go, the overview and strip fade in behind it */
     .landing.leaving { animation: leave .8s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
@@ -311,9 +352,7 @@
 
     @media (max-width: 700px) {
       main { padding-inline: 16px; }
-      :root { --inset-top: 104px; --inset-bottom: 180px; }
-      .topbar { padding: 12px 16px; align-items: flex-start; }
-      .toggles { flex-direction: column; gap: 0; align-items: flex-end; }
+      .topbar-panel { padding: 8px 16px; }
       .invitation { margin-top: 40px; }
       .fragment { padding: 8px; }
       .btn { min-width: 100px; padding: 0 20px; }
@@ -330,18 +369,24 @@
   </style>
 </head>
 <body>
-  <audio id="bgm-1" src="./Music/1st%20Section%20-%20BGM.mp3" loop preload="auto"></audio>
-  <audio id="bgm-2" src="./Music/2nd%20Section%20-%20BGM.mp3" loop preload="auto"></audio>
-  <audio id="bgm-3" src="./Music/3rd%20Section%20-%20BGM.mp3" loop preload="auto"></audio>
-  <audio id="bgm-4" src="./Music/4th%20Section%20-%20BGM.mp3" loop preload="auto"></audio>
+  <audio id="bgm-1" src="./Music/1st%20Section%20-%20BGM.mp3" loop preload="none"></audio>
+  <audio id="bgm-2" src="./Music/2nd%20Section%20-%20BGM.mp3" loop preload="none"></audio>
+  <audio id="bgm-3" src="./Music/3rd%20Section%20-%20BGM.mp3" loop preload="none"></audio>
+  <audio id="bgm-4" src="./Music/4th%20Section%20-%20BGM.mp3" loop preload="none"></audio>
 
   <div id="world" aria-live="polite">
-    <header class="topbar">
-      <span>an interactive concrete poem</span>
-      <div class="toggles">
-        <button class="toggle" id="fx-toggle" type="button" aria-pressed="false">Effects: full</button>
-        <button class="toggle" id="sound-toggle" type="button" aria-pressed="false">Sound: off</button>
+    <header class="topbar" id="topbar">
+      <div class="topbar-panel" id="topbar-panel">
+        <span>an interactive concrete poem</span>
+        <div class="toggles">
+          <button class="toggle" id="fx-toggle" type="button" aria-pressed="false">Effects: full</button>
+          <button class="toggle" id="sound-toggle" type="button" aria-pressed="false">Sound: off</button>
+        </div>
       </div>
+      <button class="topbar-tab" id="topbar-tab" type="button" aria-expanded="false" aria-controls="topbar-panel">
+        Settings
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
     </header>
     <main id="stage"></main>
     <div id="poem-layer"></div>
@@ -417,13 +462,19 @@
     let glitchPool = [];
     let lastGif = "";
 
-    // find which glitch GIFs actually exist
-    GLITCH_FILES.forEach(name => {
-      const src = `./Glitch/${encodeURIComponent(name)}`;
-      const probe = new Image();
-      probe.onload = () => glitchPool.push(src);
-      probe.src = src;
-    });
+    // find which glitch GIFs actually exist. They total about 50 MB, so this
+    // waits until the visitor says yes instead of loading them on the landing page.
+    let glitchesRequested = false;
+    function loadGlitches() {
+      if (glitchesRequested) return;
+      glitchesRequested = true;
+      GLITCH_FILES.forEach(name => {
+        const src = `./Glitch/${encodeURIComponent(name)}`;
+        const probe = new Image();
+        probe.onload = () => glitchPool.push(src);
+        probe.src = src;
+      });
+    }
 
     function fromHtml(html) {
       const template = document.createElement("template");
@@ -522,11 +573,11 @@
     function renderOverview() {
       stage.innerHTML = overviewMarkup();
       playVideos(stage);
+      loadGlitches();
       hud.hidden = false;
       setHud({ instruction: `The poem will continue in <span id="seconds">${OVERVIEW_SECONDS}</span> seconds.` });
       startCountdown(OVERVIEW_SECONDS, () => {
         setHud({
-          instruction: "When you're ready, click to continue.",
           controls: '<button class="btn btn--primary" type="button" data-action="continue">Click to continue</button>'
         });
         timerFill.style.transform = "scaleX(0)";
@@ -650,7 +701,6 @@
           if (scene !== "part") return;
           setHud({
             part: partLabel(),
-            instruction: "When you're ready, click to continue.",
             controls: `<button class="btn btn--primary" type="button" data-action="next">${partIndex === 3 ? "End the poem" : "Click to continue"}</button>
               <button class="btn btn--quiet" type="button" data-action="skip">Skip to ending</button>`
           });
@@ -922,6 +972,19 @@
       if (action === "skip") goToEnd();
       if (action === "home") setScene("landing");
     });
+
+    // settings tab: hover opens it with a mouse; on touch screens a tap opens and closes it
+    const topbar = document.querySelector("#topbar");
+    const topbarTab = document.querySelector("#topbar-tab");
+    function setTopbar(open) {
+      topbar.classList.toggle("open", open);
+      topbarTab.setAttribute("aria-expanded", String(open));
+    }
+    topbarTab.addEventListener("click", () => setTopbar(!topbar.classList.contains("open")));
+    topbar.addEventListener("mouseenter", () => topbarTab.setAttribute("aria-expanded", "true"));
+    topbar.addEventListener("mouseleave", () => { if (!topbar.classList.contains("open")) topbarTab.setAttribute("aria-expanded", "false"); });
+    document.addEventListener("pointerdown", event => { if (!topbar.contains(event.target)) setTopbar(false); });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") { setTopbar(false); topbarTab.blur(); } });
 
     soundToggle.addEventListener("click", toggleSound);
     fxToggle.addEventListener("click", () => { reducedEffects = !reducedEffects; syncEffectsLabel(); });
