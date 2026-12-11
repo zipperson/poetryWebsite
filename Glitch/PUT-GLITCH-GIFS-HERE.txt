@@ -1,0 +1,2 @@
+Glitch GIFs live in this folder.
+To use a new GIF, add its file name to GLITCH_FILES near the top of the script in Third Draft Code.html.
