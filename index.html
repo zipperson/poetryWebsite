@@ -7,6 +7,16 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230c0a09'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23d9472b'/%3E%3C/svg%3E">
   <title>Someone Is Here: an interactive concrete poem</title>
   <meta name="description" content="A short interactive poem in four parts. Four corners, one watcher, and a clock you can shorten by touching the screen.">
+  <!-- link previews: chat apps and social sites need the full address of the image -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://zipperson.github.io/poetryWebsite/">
+  <meta property="og:title" content="Someone Is Here">
+  <meta property="og:description" content="An interactive concrete poem in four parts. Someone is watching. Are you ready?">
+  <meta property="og:image" content="https://zipperson.github.io/poetryWebsite/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Someone is here. An interactive concrete poem in four parts.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@200;400&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
@@ -293,6 +303,12 @@
     .timer-fill { width: 100%; background: var(--color-accent); transform-origin: left center; transition: transform .25s linear; }
     .instruction { margin: 0; color: var(--color-ink-2); font-size: 16px; }
     .hint { margin: 4px 0 0; color: var(--color-accent); font-size: 15px; }
+    .status { margin: 0 0 4px; color: var(--color-ink); font-size: 16px; }
+    /* the poems are wide videos: on a phone held upright, ask for landscape */
+    .rotate-hint { display: none; margin: 0 0 12px; color: var(--color-ink-2); font-size: 15px; }
+    @media (orientation: portrait) and (max-width: 700px) {
+      .rotate-hint { display: block; }
+    }
     .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 
     /* "I'm ready" and "Yes": the landing lets go, the overview and strip fade in behind it */
@@ -306,8 +322,8 @@
     .creepy .invitation { border-color: var(--color-accent-deep); }
     .glitch { animation: glitch .55s steps(2, end) both; }
 
-    /* glitch overlay: one of your GIFs, laid over the poem */
-    #glitch-layer {
+    /* glitch overlay: one of your clips at a time, laid over the poem */
+    .glitch-clip {
       position: fixed;
       z-index: 6;
       inset: 0;
@@ -391,8 +407,10 @@
     <main id="stage"></main>
     <div id="poem-layer"></div>
     <div id="hud" hidden>
+      <p class="rotate-hint">Turn your phone sideways to read the poem.</p>
       <p class="hud-part" id="hud-part"></p>
       <div class="timer" aria-hidden="true"><span class="timer-fill"></span></div>
+      <p class="status" id="hud-status" hidden>Loading this part…</p>
       <p class="instruction" id="hud-instruction"></p>
       <p class="hint" id="hud-hint" hidden></p>
       <div class="controls" id="hud-controls" hidden></div>
@@ -402,15 +420,10 @@
 
   <script>
     // ---- files you provide -------------------------------------------------
-    // Glitch GIFs live in ./Glitch/. Add a new file name to this list to use it.
+    // Glitch clips live in ./Glitch/ as MP4 (your GIFs, converted so they load fast).
+    // Add a new file name to this list to use it.
     // The poem videos live next to this page: section 1.mp4 ... section 4.mp4.
-    const GLITCH_FILES = [
-      "Arts Final Project_20261209_144352_0000.gif",
-      "Arts Final Project_20261209_165948_0000.gif",
-      "Arts Final Project_20261209_170454_0000.gif",
-      "Arts Final Project_20261209_170707_0000.gif",
-      "Arts Final Project_20261209_172015_0000.gif"
-    ];
+    const GLITCH_FILES = ["glitch-1.mp4", "glitch-2.mp4", "glitch-3.mp4", "glitch-4.mp4", "glitch-5.mp4"];
     // ---- timings -----------------------------------------------------------
     const OVERVIEW_SECONDS = 30;
     const PART_SECONDS = 30;
@@ -425,16 +438,12 @@
     const hudPart = document.querySelector("#hud-part");
     const hudInstruction = document.querySelector("#hud-instruction");
     const hudHint = document.querySelector("#hud-hint");
+    const hudStatus = document.querySelector("#hud-status");
     const hudControls = document.querySelector("#hud-controls");
     const timerFill = hud.querySelector(".timer-fill");
     const soundToggle = document.querySelector("#sound-toggle");
     const fxToggle = document.querySelector("#fx-toggle");
     const flashLayer = document.querySelector("#flash");
-    const glitchLayer = document.createElement("img");
-    glitchLayer.id = "glitch-layer";
-    glitchLayer.alt = "";
-    glitchLayer.hidden = true;
-    document.body.append(glitchLayer);
 
     const fragments = [
       ["I noticed the light", "left on in your window.", "It stayed there", "long after you slept."],
@@ -459,20 +468,31 @@
     let reducedEffects = systemReducedMotion.matches;
     let lastFx = 0;
     let glitchTimer = null;
-    let glitchPool = [];
-    let lastGif = "";
+    let partWatch = null;          // listeners on the poem video that is playing
+    let loadingTimer = null;
+    let glitchClips = [];          // clips that loaded and are ready to play
+    let activeClip = null;
+    let lastClip = null;
 
-    // find which glitch GIFs actually exist. They total about 50 MB, so this
-    // waits until the visitor says yes instead of loading them on the landing page.
+    // one preloaded <video> per clip, so a click shows it instantly from the first frame.
+    // Waits until the visitor says yes instead of loading on the landing page.
     let glitchesRequested = false;
     function loadGlitches() {
       if (glitchesRequested) return;
       glitchesRequested = true;
       GLITCH_FILES.forEach(name => {
-        const src = `./Glitch/${encodeURIComponent(name)}`;
-        const probe = new Image();
-        probe.onload = () => glitchPool.push(src);
-        probe.src = src;
+        const clip = document.createElement("video");
+        clip.className = "glitch-clip";
+        clip.muted = true;
+        clip.playsInline = true;
+        clip.disablePictureInPicture = true;
+        clip.preload = "auto";
+        clip.hidden = true;
+        clip.setAttribute("aria-hidden", "true");
+        clip.addEventListener("loadeddata", () => glitchClips.push(clip), { once: true });
+        clip.addEventListener("error", () => clip.remove(), { once: true });
+        clip.src = `./Glitch/${encodeURIComponent(name)}`;
+        document.body.append(clip);
       });
     }
 
@@ -554,8 +574,22 @@
       timerFill.style.transform = "scaleX(1)";
     }
 
+    // "Loading this part…": waits before showing, so a quick load never flickers
+    function setLoading(on, delay = 300) {
+      clearTimeout(loadingTimer);
+      if (!on) { hudStatus.hidden = true; return; }
+      loadingTimer = setTimeout(() => { hudStatus.hidden = false; }, delay);
+    }
+
+    function stopWatchingPart() {
+      partWatch?.abort();
+      partWatch = null;
+      setLoading(false);
+    }
+
     function setScene(nextScene) {
       stopCountdown();
+      stopWatchingPart();
       clearTimeout(glitchTimer);
       hideGlitch();
       scene = nextScene;
@@ -679,13 +713,23 @@
     async function startPart(slide) {
       const token = ++partToken;
       stopCountdown();
+      stopWatchingPart();
       setHud({ part: partLabel(), hint: "Something here reacts to you." });
       const candidate = slide.querySelector("video");
+      if (candidate && !candidate.error && candidate.readyState < 1) setLoading(true);
       await whenVideoReady(candidate);
       if (token !== partToken || scene !== "part") return;     // moved on while loading
+      setLoading(false);
       const video = candidate && candidate.isConnected && !candidate.error
         && Number.isFinite(candidate.duration) && candidate.duration > 0 ? candidate : null;
       if (video) {
+        // a stall mid-playback freezes the clock too, so say why
+        partWatch = new AbortController();
+        const { signal } = partWatch;
+        // a click's 5 s jump makes the video seek: give that a second before calling it loading
+        video.addEventListener("waiting", () => setLoading(true, video.seeking ? 1000 : 300), { signal });
+        ["playing", "seeked", "ended"].forEach(type =>
+          video.addEventListener(type, () => setLoading(false), { signal }));
         video.currentTime = 0;
         video.muted = !soundOn;
         video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
@@ -772,6 +816,7 @@
 
     function goToEnd() {
       stopCountdown();
+      stopWatchingPart();
       hideGlitch();
       scene = "end";
       hud.hidden = true;
@@ -818,8 +863,11 @@
     }
 
     function hideGlitch() {
-      glitchLayer.hidden = true;
-      glitchLayer.removeAttribute("src");
+      if (activeClip) {
+        activeClip.pause();
+        activeClip.hidden = true;
+        activeClip = null;
+      }
       flashLayer.classList.remove("on");
       world.classList.remove("shake");
     }
@@ -829,12 +877,12 @@
       setTimeout(() => flashLayer.classList.remove("on"), ms);
     }
 
-    // a different GIF each click, never the same one twice in a row
+    // a different clip each click, never the same one twice in a row
     function pickGlitch() {
-      if (!glitchPool.length) return null;
-      const options = glitchPool.length > 1 ? glitchPool.filter(src => src !== lastGif) : glitchPool;
-      lastGif = options[Math.floor(Math.random() * options.length)];
-      return lastGif;
+      if (!glitchClips.length) return null;
+      const options = glitchClips.length > 1 ? glitchClips.filter(clip => clip !== lastClip) : glitchClips;
+      lastClip = options[Math.floor(Math.random() * options.length)];
+      return lastClip;
     }
 
     function thump(intensity) {
@@ -881,13 +929,15 @@
       void world.offsetWidth;
       world.classList.add("shake");
 
-      const gif = pickGlitch();
-      if (!gif) { flash(140); return; }                    // no GIFs found: red flash instead
+      const clip = pickGlitch();
+      if (!clip) { flash(140); return; }                   // no clips loaded: red flash instead
       clearTimeout(glitchTimer);
-      glitchLayer.onerror = () => { glitchLayer.hidden = true; flash(140); };
-      glitchLayer.style.opacity = (.35 + intensity * .5).toFixed(2);
-      glitchLayer.src = `${gif}?t=${Date.now()}`;          // new URL restarts the GIF
-      glitchLayer.hidden = false;
+      if (activeClip && activeClip !== clip) { activeClip.pause(); activeClip.hidden = true; }
+      activeClip = clip;
+      clip.style.opacity = (.35 + intensity * .5).toFixed(2);
+      clip.currentTime = 0;                                // every glitch starts from its first frame
+      clip.hidden = false;
+      clip.play().catch(() => { clip.hidden = true; flash(140); });
       glitchTimer = setTimeout(hideGlitch, long ? 1200 : 700 + intensity * 500);
     }
 
