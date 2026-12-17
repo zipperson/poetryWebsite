@@ -19,9 +19,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@200;400&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@200;400&family=Barlow:wght@300;400&family=Cormorant+Garamond:ital,wght@1,300;1,400&display=swap" rel="stylesheet">
   <style>
     /* Hallmark · theme: darkroom (by request) · darkroom: red · posture: restrained · surface: absolute · hero: type · nav: none · footer: none */
+    /* Hallmark · waive 7b · white Yes box on the homepage and the white ending sheet · the creator asked for a white Yes box with black text and a white screen for the ending */
+    /* Hallmark · waive 22 · same neutrals, used on the Yes box, the wash and the ending · pure white and black are the creator's explicit choice for the wash that fades the screen to white */
+    /* Hallmark · waive 38ii · the landing title only · the creator asked for Cormorant Garamond italic as the homepage title face */
+    /* Hallmark · answered F4 · the white Yes box is the only filled button on the homepage, the red filled button appears only on the later screens of the poem */
     :root {
       color-scheme: dark;
       --color-paper: oklch(12.5% 0.008 55);
@@ -39,11 +43,22 @@
       --color-focus: oklch(62% 0.19 32);
       --font-display: "Sofia Sans Extra Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
       --font-body: "Barlow", ui-sans-serif, system-ui, sans-serif;
+      --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      --color-white: oklch(100% 0 0);
+      --color-black: oklch(0% 0 0);
+      --color-white-dim: oklch(84% 0 0);
+      /* the ending page: a white sheet with dark ink */
+      --color-paper-white: oklch(99% 0.003 80);
+      --color-paper-2-white: oklch(95.5% 0.004 80);
+      --color-ink-white: oklch(14% 0.006 40);
+      --color-ink-2-white: oklch(30% 0.008 50);
+      --color-muted-white: oklch(44% 0.01 50);
+      --color-rule-white: oklch(82% 0.01 70);
       --tracking-display: -0.005em;
       --grain: 0.07;
       --amp: 6px;
       --shake-dur: .3s;
-      /* poem type: the overview sets it, a full-screen poem is exactly twice that */
+      /* poem type for the text fallback of a poem whose video is missing */
       --poem-size: clamp(10px, 1.35vw, 26px);
       --poem-number: clamp(10px, .9vw, 15px);
       --ease-out: cubic-bezier(.22, 1, .36, 1);
@@ -88,6 +103,21 @@
     ::selection { background: color-mix(in oklab, var(--color-accent) 35%, transparent); }
 
     #world { position: relative; min-height: 100svh; overflow: clip; }
+
+    /* homepage picture: only behind the landing and "still here" pages, fades out when the poem begins */
+    #home-bg {
+      position: fixed;
+      z-index: 0;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .8s ease;
+      background:
+        linear-gradient(color-mix(in oklab, var(--color-paper) 30%, transparent), color-mix(in oklab, var(--color-paper) 30%, transparent)),
+        url("./homepage.jpeg") center / cover no-repeat,
+        var(--color-paper);
+    }
+    body.home #home-bg { opacity: 1; }
     #world.shake { animation: shake var(--shake-dur) steps(1, end); }
 
     /* pull-down tab: the header and settings hide above the screen, only the tab shows */
@@ -168,6 +198,17 @@
       text-wrap: balance;
     }
     h1 { font-size: clamp(64px, 14vw, 156px); }
+    /* the homepage title: Cormorant Garamond italic, set as a sentence */
+    .landing h1 {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: clamp(60px, 12vw, 148px);
+      line-height: 1.02;
+      letter-spacing: -0.01em;
+      text-transform: none;
+      font-synthesis: none;            /* the real Cormorant Garamond italic is loaded, never a slanted copy */
+    }
 
     .landing, .ending {
       width: min(100%, 720px);
@@ -209,32 +250,32 @@
     .btn:disabled { opacity: .4; cursor: not-allowed; }
     .btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
     .btn--primary:hover { background: transparent; color: var(--color-accent); }
+    /* the homepage Yes box: white fill, black text */
+    .landing .btn--primary { border-color: var(--color-white); background: var(--color-white); color: var(--color-black); }
+    .landing .btn--primary:hover { border-color: var(--color-white); background: transparent; color: var(--color-white); }
+    .landing .btn--primary:active { border-color: var(--color-white-dim); background: var(--color-white-dim); color: var(--color-black); }
     .btn--quiet { border-color: var(--color-rule); color: var(--color-muted); }
 
     .small-note { margin: 24px 0 0; color: var(--color-muted); font-size: 15px; }
 
-    /* ---- overview: the whole poem fills the screen, one poem per corner ---- */
-    .overview {
+    /* ---- the picture: the whole poem as one image, shown before the videos begin ---- */
+    #picture {
       position: fixed;
       z-index: 2;
-      inset: var(--inset-top) var(--inset-x) var(--inset-bottom);
-    }
-    .plane {
-      position: absolute;
       inset: 0;
       display: grid;
-      grid-template: 1fr 1fr / 1fr 1fr;
-      gap: var(--gap);
+      place-items: center;
+      overflow: hidden;
+      padding: var(--inset-top) var(--inset-x) var(--inset-bottom);
+      animation: fade-in 1.4s var(--ease-out) .2s both;
     }
-    .plane::before, .plane::after {
-      position: absolute;
-      content: "";
-      background: var(--color-rule);
-      pointer-events: none;
+    #picture img {
+      display: block;
+      width: min(100%, calc((100svh - var(--inset-top) - var(--inset-bottom)) * 16 / 9));
+      height: auto;
+      aspect-ratio: 16 / 9;
+      transform-origin: 0 0;
     }
-    .plane::before { top: 50%; left: 0; width: 100%; height: 1px; }
-    .plane::after { top: 0; left: 50%; width: 1px; height: 100%; }
-
     .fragment {
       display: grid;
       place-content: center;
@@ -282,7 +323,6 @@
     .slide .fragment { width: 100%; height: 100%; padding: clamp(24px, 6vw, 96px); color: var(--color-ink); }
     .slide .fragment p { font-size: calc(var(--poem-size) * 2); }
     .slide .fragment-number { font-size: calc(var(--poem-number) * 2); }
-    .slide--end { place-items: center; padding: 88px 24px 52px; }
     .ending h2 { max-width: 720px; margin: 0 auto; font-size: clamp(56px, 11vw, 132px); }
     .ending .subtitle { margin: 28px 0 40px; }
 
@@ -311,11 +351,22 @@
     }
     .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 
-    /* "I'm ready" and "Yes": the landing lets go, the overview and strip fade in behind it */
+    /* "I'm ready" and "Yes": the landing lets go, the picture and strip fade in behind it */
     .landing.leaving { animation: leave .8s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
-    .overview { animation: fade-in 1.4s var(--ease-out) both; }
     #hud:not([hidden]) { animation: fade-in 1s ease .4s both; }
     body { transition: background-color .8s ease; }
+
+    /* the ending: the screen goes slowly white, then the page underneath is a white sheet */
+    #wash { position: fixed; z-index: 8; inset: 0; pointer-events: none; opacity: 0; background: var(--color-white); }
+    .white {
+      color-scheme: light;
+      --color-paper: var(--color-paper-white);
+      --color-paper-2: var(--color-paper-2-white);
+      --color-ink: var(--color-ink-white);
+      --color-ink-2: var(--color-ink-2-white);
+      --color-muted: var(--color-muted-white);
+      --color-rule: var(--color-rule-white);
+    }
 
     .creepy { --color-paper: var(--color-paper-creepy); --color-paper-2: var(--color-paper-2-creepy); }
     .creepy h1 { color: var(--color-accent); }
@@ -404,6 +455,7 @@
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
     </header>
+    <div id="home-bg" aria-hidden="true"></div>
     <main id="stage"></main>
     <div id="poem-layer"></div>
     <div id="hud" hidden>
@@ -416,6 +468,7 @@
       <div class="controls" id="hud-controls" hidden></div>
     </div>
   </div>
+  <div id="wash" aria-hidden="true"></div>
   <div id="flash" aria-hidden="true"></div>
 
   <script>
@@ -425,7 +478,8 @@
     // The poem videos live next to this page: section 1.mp4 ... section 4.mp4.
     const GLITCH_FILES = ["glitch-1.mp4", "glitch-2.mp4", "glitch-3.mp4", "glitch-4.mp4", "glitch-5.mp4"];
     // ---- timings -----------------------------------------------------------
-    const OVERVIEW_SECONDS = 30;
+    const PICTURE_SECONDS = 15;        // how long the whole-poem picture stays before "continue"
+    const WASH_MS = 3600;              // the slow fade to white before the ending
     const PART_SECONDS = 30;
     const CLICK_CUTS_SECONDS = 5;
     const FX_COOLDOWN_MS = 300;                 // at most ~3 glitch flashes per second
@@ -525,29 +579,41 @@
 
     function playVideos(root) {
       root.querySelectorAll(".poem-video").forEach(video => {
-        video.muted = !(soundOn && video.closest(".slide"));   // the overview is always silent
+        video.muted = !soundOn;
         video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
       });
     }
 
-    function overviewMarkup() {
-      return `<section class="overview" id="overview" aria-label="The whole poem"><div class="plane">
-        ${fragments.map((lines, index) => `<section class="fragment media" aria-label="Part ${index + 1}">${mediaMarkup(index)}</section>`).join("")}
-      </div></section>`;
+    // the whole poem as one picture: shown first, with no videos
+    function pictureMarkup() {
+      return `<section id="picture" aria-label="The whole poem as one picture"><img src="./unblurred_homepage.png"
+        alt="The whole poem set as one picture: four sections of text, one in each corner, around a figure shaped like a tree."></section>`;
+    }
+
+    // while the picture is on screen, start downloading the four poem videos so they are ready
+    let warm = [];
+    function warmVideos() {
+      if (warm.length) return;
+      videos.forEach(src => {
+        const video = document.createElement("video");
+        video.preload = "auto";
+        video.muted = true;
+        video.src = src;
+        warm.push(video);
+      });
     }
 
     function slideMarkup(index) {
       return `<section class="slide" aria-label="Part ${index + 1}"><div class="fragment media">${mediaMarkup(index)}</div></section>`;
     }
 
-    function endingSlideMarkup() {
-      return `<section class="slide slide--end"><div class="ending">
+    function endingMarkup() {
+      return `<section class="ending">
         <h2>Hope to see you anywhere.</h2>
         <p class="subtitle">Some conversations don't end when you leave.</p>
         <button class="btn btn--quiet" type="button" data-action="home">Return to the beginning</button>
-      </div></section>`;
+      </section>`;
     }
-
     function landingMarkup(creepy = false) {
       return `<section class="landing">
         <h1>${creepy ? "Someone is still here." : "Someone is here."}</h1>
@@ -594,30 +660,38 @@
       hideGlitch();
       scene = nextScene;
       document.body.classList.toggle("creepy", nextScene === "creepy");
+      document.body.classList.toggle("home", nextScene === "landing" || nextScene === "creepy");
+      if (document.body.classList.contains("white")) {
+        // leaving the white ending: cut straight back to the dark page
+        document.body.style.transition = "none";
+        document.body.classList.remove("white");
+        void document.body.offsetWidth;
+        document.body.style.transition = "";
+      }
+      if (nextScene === "landing" || nextScene === "creepy") warm = [];
       document.body.classList.remove("glitch");
       poemLayer.replaceChildren();
       stage.replaceChildren();
       hud.hidden = true;
       if (nextScene === "landing") stage.innerHTML = landingMarkup(false);
       if (nextScene === "creepy") stage.innerHTML = landingMarkup(true);
-      if (nextScene === "overview") renderOverview();
+      if (nextScene === "picture") renderPicture();
       setSoundForScene();
     }
 
-    function renderOverview() {
-      stage.innerHTML = overviewMarkup();
-      playVideos(stage);
+    function renderPicture() {
+      stage.innerHTML = pictureMarkup();
       loadGlitches();
+      warmVideos();
       hud.hidden = false;
-      setHud({ instruction: `The poem will continue in <span id="seconds">${OVERVIEW_SECONDS}</span> seconds.` });
-      startCountdown(OVERVIEW_SECONDS, () => {
+      setHud({ instruction: `The poem will continue in <span id="seconds">${PICTURE_SECONDS}</span> seconds.` });
+      startCountdown(PICTURE_SECONDS, () => {
         setHud({
           controls: '<button class="btn btn--primary" type="button" data-action="continue">Click to continue</button>'
         });
         timerFill.style.transform = "scaleX(0)";
       });
     }
-
     // ---- countdown that clicks can shorten ---------------------------------
     // source is a number of seconds, or a <video>: then the clock IS the video,
     // its length is the duration and a click jumps the video forward.
@@ -760,38 +834,36 @@
       });
     }
 
-    // overview -> first poem: zoom into the upper left corner
+    // picture -> first poem: the picture zooms into its upper left quarter, which becomes poem one
     function zoomIntoFirst() {
-      const overview = stage.querySelector("#overview");
-      if (!overview) return;
+      const img = stage.querySelector("#picture img");
+      if (!img) return;
       stopCountdown();
       scene = "zooming";
       setHud();
       hud.hidden = true;
 
-      // the upper left poem grows out of its corner into the full frame (one shared element)
-      const cornerCell = overview.querySelector(".fragment");
-      const from = cornerCell.getBoundingClientRect();
       const slide = fromHtml(slideMarkup(0));
-      const cornerVideo = cornerCell.querySelector("video");
-      if (cornerVideo) {
-        cornerVideo.pause();
-        cornerVideo.currentTime = 0;                                     // the poem starts from the top
-        slide.querySelector("video").replaceWith(cornerVideo);
-      }
+      slide.style.background = "var(--color-paper)";           // hides the rest of the picture once it fades in
       poemLayer.replaceChildren(slide);
-      const target = slide.querySelector(".fragment");
-      const to = target.getBoundingClientRect();
+      const frame = slide.querySelector(".fragment").getBoundingClientRect();
+      const vw = Math.min(frame.width, frame.height * 16 / 9);   // the video is 16:9 inside its frame
+      const to = { left: frame.left + (frame.width - vw) / 2, top: frame.top + (frame.height - vw * 9 / 16) / 2, width: vw };
+      const from = img.getBoundingClientRect();
+      const scale = to.width / (from.width / 2);                  // the upper left quarter fills the video frame
       const quick = reducedEffects || systemReducedMotion.matches;
 
-      overview.animate([{ opacity: 1 }, { opacity: 0 }], { duration: quick ? 1 : 600, easing: "ease-out", fill: "forwards" });
-      const grow = target.animate([
-        { transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
-        { transformOrigin: "0 0", transform: "none" }
-      ], { duration: quick ? 1 : 1100, easing: "cubic-bezier(.22, 1, .36, 1)" });
+      const zoom = img.animate([
+        { transform: "none" },
+        { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale})` }
+      ], { duration: quick ? 1 : 1300, easing: "cubic-bezier(.65, 0, .35, 1)", fill: "forwards" });
+      const reveal = slide.animate([{ opacity: 0 }, { opacity: 1 }],
+        { duration: quick ? 1 : 500, delay: quick ? 0 : 850, fill: "both" });
 
-      grow.finished.then(() => {
+      Promise.all([zoom.finished, reveal.finished]).then(() => {
         if (scene !== "zooming") return;
+        reveal.cancel();
+        slide.style.background = "";
         partIndex = 0;
         scene = "part";
         stage.replaceChildren();
@@ -800,7 +872,6 @@
         startPart(slide);
       });
     }
-
     // poem -> next poem: sideways or downward, never back through the menu
     function goToPart(index) {
       if (index >= fragments.length) { goToEnd(); return; }
@@ -814,16 +885,46 @@
       startPart(slide);
     }
 
-    function goToEnd() {
+    // the music fades out along with the screen
+    function fadeOutMusic(ms) {
+      const track = document.querySelector(`#bgm-${Math.min(partIndex, 3) + 1}`);
+      if (!track || track.paused) return;
+      const from = track.volume, started = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - started) / ms);
+        track.volume = from * (1 - k);
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    let washing = false;
+    async function goToEnd() {
+      if (washing || scene === "end") return;
+      washing = true;
       stopCountdown();
       stopWatchingPart();
       hideGlitch();
-      scene = "end";
+      scene = "washing";
+      const ms = reducedEffects || systemReducedMotion.matches ? 600 : WASH_MS;
+      fadeOutMusic(ms);
+      const wash = document.querySelector("#wash");
+      const fade = wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(.45, 0, .25, 1)", fill: "forwards" });
+      await fade.finished.catch(() => {});
+      // the screen is fully white: swap in the white page underneath, with no visible change
+      const body = document.body;
+      body.style.transition = "none";
+      body.classList.add("white");
+      poemLayer.replaceChildren();
+      stage.innerHTML = endingMarkup();
       hud.hidden = true;
-      showSlide(fromHtml(endingSlideMarkup()), "down");
+      scene = "end";
+      void body.offsetWidth;
+      body.style.transition = "";
+      fade.cancel();
+      washing = false;
       setSoundForScene();
     }
-
     // "No": the new page and the shake happen together, not one after the other
     function glitchToCreepyHome() {
       setScene("creepy");
@@ -834,20 +935,19 @@
       setTimeout(() => document.body.classList.remove("glitch"), 600);
     }
 
-    // "Yes" / "I'm ready": the page lets go slowly, then the overview arrives
+    // "Yes" / "I'm ready": the page lets go slowly, then the picture of the whole poem arrives
     let leaving = false;
-    function enterOverview() {
+    function enterPicture() {
       if (leaving) return;
       const landing = stage.querySelector(".landing");
-      if (!landing) { setScene("overview"); return; }
+      if (!landing) { setScene("picture"); return; }
       leaving = true;
       landing.classList.add("leaving");
       landing.addEventListener("animationend", () => {
         leaving = false;
-        setScene("overview");
+        setScene("picture");
       }, { once: true });
     }
-
     // ---- click anywhere in a poem: GIF, shake, scrambled lines, thump, -5s --
     function corruptLines() {
       const glyphs = "▓▒░#/\\|¦▌";
@@ -1015,7 +1115,7 @@
       const button = event.target.closest("button[data-action]");
       if (!button) return;
       const action = button.dataset.action;
-      if (action === "yes") enterOverview();
+      if (action === "yes") enterPicture();
       if (action === "no") glitchToCreepyHome();
       if (action === "continue") zoomIntoFirst();
       if (action === "next") goToPart(partIndex + 1);
