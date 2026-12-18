@@ -447,7 +447,7 @@
         <span>an interactive concrete poem</span>
         <div class="toggles">
           <button class="toggle" id="fx-toggle" type="button" aria-pressed="false">Effects: full</button>
-          <button class="toggle" id="sound-toggle" type="button" aria-pressed="false">Sound: off</button>
+          <button class="toggle" id="sound-toggle" type="button" aria-pressed="true">Sound: on</button>
         </div>
       </div>
       <button class="topbar-tab" id="topbar-tab" type="button" aria-expanded="false" aria-controls="topbar-panel">
@@ -516,7 +516,7 @@
     let countdown = null;
     let audioContext;
     let audioGain;
-    let soundOn = false;
+    let soundOn = true;            // sound is on by default; browsers start it at the visitor's first click
     let oscillators = [];
     const systemReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedEffects = systemReducedMotion.matches;
@@ -1137,6 +1137,15 @@
     document.addEventListener("keydown", event => { if (event.key === "Escape") { setTopbar(false); topbarTab.blur(); } });
 
     soundToggle.addEventListener("click", toggleSound);
+    // Browsers only allow audio after the visitor has touched the page, so the sound that is
+    // "on" by default starts at their first click or key press (usually the Yes button).
+    const unlockSound = () => {
+      document.removeEventListener("pointerdown", unlockSound);
+      document.removeEventListener("keydown", unlockSound);
+      if (soundOn) applySound();
+    };
+    document.addEventListener("pointerdown", unlockSound);
+    document.addEventListener("keydown", unlockSound);
     fxToggle.addEventListener("click", () => { reducedEffects = !reducedEffects; syncEffectsLabel(); });
     syncEffectsLabel();
     setScene("landing");
